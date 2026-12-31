@@ -1,6 +1,7 @@
 package il.shopsearch.app;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -254,6 +255,32 @@ public class MainActivity extends Activity {
         body.addView(c, new FrameLayout.LayoutParams(-1, -1));
     }
 
+    private void picture(Item t) {
+        Dialog d = new Dialog(this, android.R.style.Theme_Material_Light_NoActionBar);
+        FrameLayout f = new FrameLayout(this);
+        f.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        f.setBackgroundColor(Ui.WHITE);
+        ZoomView z = new ZoomView(this);
+        z.setContentDescription(t.title);
+        f.addView(z, new FrameLayout.LayoutParams(-1, -1));
+        ImageView x = new ImageView(this);
+        x.setImageResource(R.drawable.close);
+        x.setScaleType(ImageView.ScaleType.CENTER);
+        x.setContentDescription("סגור");
+        GradientDrawable g = Ui.shape(this, 0xFFF1F3F4, 26);
+        g.setStroke(dp(1), Ui.LINE);
+        x.setBackground(g);
+        x.setOnClickListener(v -> d.dismiss());
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP | Gravity.START);
+        p.setMargins(dp(16), dp(16), dp(16), dp(16));
+        f.addView(x, p);
+        d.setContentView(f);
+        d.getWindow().setStatusBarColor(Ui.WHITE);
+        d.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        d.show();
+        Images.open(z, t.image);
+    }
+
     private static final class Card extends RecyclerView.ViewHolder {
         ImageView image; TextView title, price, shop;
         Card(View v) { super(v); }
@@ -304,6 +331,7 @@ public class MainActivity extends Activity {
             c.price.setText(t.price.isEmpty() ? "מחיר לא מוצג" : "\u2066" + t.price + "\u2069");
             c.shop.setText(("eBay".equals(t.shop) ? "איביי" : "אמזון") + (t.note.isEmpty() ? "" : " · " + t.note));
             c.image.setContentDescription(t.title);
+            c.image.setOnClickListener(v -> picture(t));
             Images.load(c.image, t.image);
         }
     }

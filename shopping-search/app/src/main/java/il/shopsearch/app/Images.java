@@ -26,18 +26,41 @@ final class Images {
         POOL.execute(() -> {
             if (!url.equals(v.getTag())) return;
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                c.setConnectTimeout(15000); c.setReadTimeout(20000);
-                byte[] d = Search.read(c.getInputStream());
-                BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inJustDecodeBounds = true; BitmapFactory.decodeByteArray(d, 0, d.length, o);
-                o.inSampleSize = Math.max(1, Integer.highestOneBit(Math.max(1, Math.max(o.outWidth, o.outHeight) / 600)));
-                o.inJustDecodeBounds = false;
-                Bitmap b = BitmapFactory.decodeByteArray(d, 0, d.length, o);
+                Bitmap b = fetch(url, 600);
                 if (b == null) return;
                 CACHE.put(url, b);
                 UI.post(() -> { if (url.equals(v.getTag())) v.setImageBitmap(b); });
             } catch (Exception ignored) { }
+        });
+    }
+
+    private static Bitmap fetch(String url, int size) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(20000);
+        byte[] d = Search.read(c.getInputStream());
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true; BitmapFactory.decodeByteArray(d, 0, d.length, o);
+        o.inSampleSize = Math.max(1, Integer.highestOneBit(Math.max(1, Math.max(o.outWidth, o.outHeight) / size)));
+        o.inJustDecodeBounds = false;
+        return BitmapFactory.decodeByteArray(d, 0, d.length, o);
+    }
+
+    /** The shops serve the same picture in larger sizes under a slightly different name. */
+    static String large(String url) {
+        if (url.contains("ebayimg.com")) return url.replaceAll("s-l\\d+\\.", "s-l1600.");
+        if (url.contains("media-amazon.com")) return url.replaceAll("\\._[^/]*_\\.", "._AC_SL1500_.");
+        return url;
+    }
+
+    static void open(ZoomView v, String url) {
+        Bitmap small = CACHE.get(url);
+        if (small != null) v.show(small);
+        POOL.execute(() -> {
+            Bitmap b = null;
+            try { b = fetch(large(url), 1600); } catch (Exception ignored) { }
+            if (b == null && small == null) try { b = fetch(url, 1600); } catch (Exception ignored) { }
+            Bitmap r = b;
+            if (r != null && (small == null || r.getWidth() > small.getWidth())) UI.post(() -> v.show(r));
         });
     }
 }
