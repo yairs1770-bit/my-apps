@@ -23,18 +23,26 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.PagerSnapHelper;
 import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Consumer;
 
 public class MainActivity extends Activity {
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private final List<Item> items = new ArrayList<>();
+    private final Map<String, List<String>> galleries = new HashMap<>();
     private SharedPreferences prefs;
     private EditText field;
     private FrameLayout body;
@@ -260,9 +268,53 @@ public class MainActivity extends Activity {
         FrameLayout f = new FrameLayout(this);
         f.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         f.setBackgroundColor(Ui.WHITE);
-        ZoomView z = new ZoomView(this);
-        z.setContentDescription(t.title);
-        f.addView(z, new FrameLayout.LayoutParams(-1, -1));
+        List<String> urls = new ArrayList<>();
+        urls.add(t.image);
+        RecyclerView pages = new RecyclerView(this);
+        LinearLayoutManager lm = new LinearLayoutManager(this, RecyclerView.HORIZONTAL, false);
+        pages.setLayoutManager(lm);
+        pages.setItemAnimator(null);
+        new PagerSnapHelper().attachToRecyclerView(pages);
+        Pictures pa = new Pictures(urls, t.title);
+        pages.setAdapter(pa);
+        f.addView(pages, new FrameLayout.LayoutParams(-1, -1));
+        TextView count = Ui.text(this, "", 16, Ui.TEXT, true);
+        count.setPadding(dp(18), dp(8), dp(18), dp(8));
+        GradientDrawable cg = Ui.shape(this, 0xFFF1F3F4, 22);
+        cg.setStroke(dp(1), Ui.LINE);
+        count.setBackground(cg);
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        cp.bottomMargin = dp(28);
+        f.addView(count, cp);
+        Runnable number = () -> {
+            int at = lm.findFirstCompletelyVisibleItemPosition();
+            if (at >= 0) count.setText(urls.size() == 1 ? "תמונה אחת" : (at + 1) + " מתוך " + urls.size());
+        };
+        pages.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override public void onScrollStateChanged(RecyclerView r, int state) { if (state == RecyclerView.SCROLL_STATE_IDLE && urls.size() > 1) number.run(); }
+        });
+        Consumer<List<String>> fill = all -> {
+            Set<String> seen = new HashSet<>();
+            seen.add(Images.identity(t.image));
+            for (String u : all) if (seen.add(Images.identity(u))) urls.add(u);
+            if (urls.size() > 1) pa.notifyItemRangeInserted(1, urls.size() - 1);
+            pages.post(number);
+        };
+        String gid = t.shop + t.id;
+        if (galleries.containsKey(gid)) fill.accept(galleries.get(gid));
+        else if (t.id.isEmpty()) count.setText("תמונה אחת");
+        else {
+            count.setText("טוען עוד תמונות…");
+            String key = prefs.getString("key", "");
+            pool.execute(() -> {
+                try {
+                    List<String> all = Search.gallery(t, key);
+                    runOnUiThread(() -> { galleries.put(gid, all); if (d.isShowing()) fill.accept(all); });
+                } catch (Exception e) {
+                    runOnUiThread(() -> count.setText(e instanceof Search.QuotaException ? "נגמרה המכסה, אין עוד תמונות" : "שאר התמונות לא נטענו"));
+                }
+            });
+        }
         ImageView x = new ImageView(this);
         x.setImageResource(R.drawable.close);
         x.setScaleType(ImageView.ScaleType.CENTER);
@@ -278,7 +330,21 @@ public class MainActivity extends Activity {
         d.getWindow().setStatusBarColor(Ui.WHITE);
         d.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         d.show();
-        Images.open(z, t.image);
+    }
+
+    private final class Pictures extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+        final List<String> urls; final String title;
+        Pictures(List<String> u, String t) { urls = u; title = t; }
+        @Override public int getItemCount() { return urls.size(); }
+        @Override public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup p, int type) {
+            ZoomView z = new ZoomView(MainActivity.this);
+            z.setLayoutParams(new RecyclerView.LayoutParams(-1, -1));
+            return new RecyclerView.ViewHolder(z) { };
+        }
+        @Override public void onBindViewHolder(RecyclerView.ViewHolder h, int i) {
+            h.itemView.setContentDescription(title);
+            Images.open((ZoomView) h.itemView, urls.get(i));
+        }
     }
 
     private static final class Card extends RecyclerView.ViewHolder {

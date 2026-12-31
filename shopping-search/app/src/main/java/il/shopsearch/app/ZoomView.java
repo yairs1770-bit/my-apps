@@ -30,10 +30,14 @@ final class ZoomView extends ImageView {
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
+        // While zoomed, a drag moves the picture; otherwise it turns to the next one.
+        getParent().requestDisallowInterceptTouchEvent(zoom > 1.02f || e.getPointerCount() > 1);
         pinch.onTouchEvent(e);
         if (!pinch.isInProgress()) tap.onTouchEvent(e);
         return true;
     }
+
+    void reset(Bitmap b) { zoom = 1; x = y = 0; show(b); }
 
     /** Keeps the current zoom, so a sharper picture can replace the preview while he is looking. */
     void show(Bitmap b) { setImageBitmap(b); apply(); }

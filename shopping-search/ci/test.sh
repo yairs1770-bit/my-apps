@@ -13,8 +13,14 @@ adb shell input tap 540 400; sleep 2; adb shell input text drill; adb shell inpu
 adb shell uiautomator dump /sdcard/r.xml; adb pull /sdcard/r.xml out/result.xml
 adb shell input tap 800 900; sleep 3; snap 5-picture
 adb shell "input tap 540 960 & sleep 0.08; input tap 540 960"; sleep 2; snap 6-zoomed
-adb shell input keyevent 4; sleep 2; snap 7-back
+adb shell input swipe 300 960 700 960 200; sleep 1; snap 6b-panned
+adb shell "input tap 540 960 & sleep 0.08; input tap 540 960"; sleep 2
+adb shell input swipe 200 960 900 960 150; sleep 2; snap 7-second
+adb shell input keyevent 4; sleep 2
+adb shell input tap 800 900; sleep 3; snap 8-reopened; adb shell input keyevent 4; sleep 1
+adb shell input tap 280 900; sleep 3; snap 9-amazon; adb shell input keyevent 4; sleep 1
+[ $(grep -c "'ebay_product'" out/mock.log) = 1 ] || { echo "gallery fetched twice"; BAD=1; }
 [ $(grep -c "'ebay'" out/mock.log) = 1 ] || { echo "search sent more than once"; BAD=1; }
 adb shell am force-stop $PK; adb shell "am start -W -n $PK/.MainActivity --es q 'מקדחה חשמלית'"; sleep 25; snap 4-hebrew
 adb logcat -d | grep -E "AndroidRuntime|shopsearch|FATAL" | tail -80 > out/log.txt
-grep -q "מוצרים" out/result.xml && grep -q "64.99" out/result.xml && grep -qi "drill" <(grep ebay out/mock.log | tail -1) && [ -z "$BAD" ]
+grep -q "מוצרים" out/result.xml && grep -q "64.99" out/result.xml && grep -qi "drill" <(grep "'ebay'" out/mock.log | tail -1) && [ -z "$BAD" ]

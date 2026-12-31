@@ -23,6 +23,26 @@ final class Search {
         return parse(get("engine=amazon&amazon_domain=amazon.com&k=", q, key), "Amazon");
     }
 
+    /** All pictures of one product. Costs one search from the monthly quota. */
+    static List<String> gallery(Item t, String key) throws Exception {
+        List<String> out = new ArrayList<>();
+        boolean ebay = "eBay".equals(t.shop);
+        JSONObject r = get(ebay ? "engine=ebay_product&ebay_domain=ebay.com&product_id=" : "engine=amazon_product&amazon_domain=amazon.com&asin=", t.id, key)
+            .optJSONObject("product_results");
+        JSONArray a = r == null ? null : r.optJSONArray(ebay ? "media" : "thumbnails");
+        for (int i = 0; a != null && i < a.length(); i++) {
+            String u;
+            if (ebay) {
+                JSONObject m = a.optJSONObject(i);
+                JSONArray im = m == null ? null : m.optJSONArray("image");
+                JSONObject last = im == null || im.length() == 0 ? null : im.optJSONObject(im.length() - 1);
+                u = last == null ? "" : last.optString("link");
+            } else u = a.optString(i);
+            if (u.startsWith("http")) out.add(u);
+        }
+        return out;
+    }
+
     private static JSONObject get(String params, String q, String key) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(BuildConfig.ENDPOINT + "/search.json?" + params
             + URLEncoder.encode(q, "UTF-8") + "&api_key=" + URLEncoder.encode(key, "UTF-8")).openConnection();
@@ -54,6 +74,7 @@ final class Search {
             Item t = new Item();
             t.title = o.optString("title"); t.image = o.optString("thumbnail"); t.shop = shop;
             if (t.title.isEmpty() || t.image.isEmpty()) continue;
+            t.id = "eBay".equals(shop) ? o.optString("product_id") : o.optString("asin");
             t.price = price(o.opt("price"));
             double r = o.optDouble("rating", 0);
             String cond = o.optString("condition");

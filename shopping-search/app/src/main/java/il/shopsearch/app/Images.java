@@ -47,20 +47,31 @@ final class Images {
 
     /** The shops serve the same picture in larger sizes under a slightly different name. */
     static String large(String url) {
-        if (url.contains("ebayimg.com")) return url.replaceAll("s-l\\d+\\.", "s-l1600.");
+        if (url.contains("ebayimg.com")) return url.replace("/thumbs/", "/").replaceAll("s-l\\d+\\.", "s-l1600.");
         if (url.contains("media-amazon.com")) return url.replaceAll("\\._[^/]*_\\.", "._AC_SL1500_.");
         return url;
     }
 
+    /** The same picture has one identity in every size. */
+    static String identity(String url) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("/(?:g|I)/([^/.]+)").matcher(url);
+        return m.find() ? m.group(1) : url;
+    }
+
     static void open(ZoomView v, String url) {
+        v.setTag(url);
         Bitmap small = CACHE.get(url);
-        if (small != null) v.show(small);
+        v.reset(small);
         POOL.execute(() -> {
-            Bitmap b = null;
-            try { b = fetch(large(url), 1600); } catch (Exception ignored) { }
-            if (b == null && small == null) try { b = fetch(url, 1600); } catch (Exception ignored) { }
-            Bitmap r = b;
-            if (r != null && (small == null || r.getWidth() > small.getWidth())) UI.post(() -> v.show(r));
+            Bitmap s = small;
+            if (s == null) try { s = fetch(url, 600); if (s != null) { CACHE.put(url, s); show(v, url, s); } } catch (Exception ignored) { }
+            if (!url.equals(v.getTag())) return;
+            try {
+                Bitmap b = fetch(large(url), 1600);
+                if (b != null && (s == null || b.getWidth() > s.getWidth())) show(v, url, b);
+            } catch (Exception ignored) { }
         });
     }
+
+    private static void show(ZoomView v, String url, Bitmap b) { UI.post(() -> { if (url.equals(v.getTag())) v.show(b); }); }
 }
