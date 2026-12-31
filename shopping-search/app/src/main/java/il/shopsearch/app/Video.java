@@ -6,7 +6,8 @@ import java.util.regex.Pattern;
 
 final class Video {
     private static final Pattern YT = Pattern.compile("(?:youtube\\.com/(?:watch\\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\\.be/)([\\w-]{11})"),
-        VIMEO = Pattern.compile("vimeo\\.com/(\\d+)");
+        VIMEO = Pattern.compile("vimeo\\.com/(\\d+)"),
+        DAILY = Pattern.compile("dailymotion\\.com/video/(\\w+)"), TIKTOK = Pattern.compile("tiktok\\.com/.*/video/(\\d+)");
     String title, link, thumb, duration, site;
 
     static String youtube(String link) { Matcher m = YT.matcher(link); return m.find() ? m.group(1) : null; }
@@ -16,7 +17,13 @@ final class Video {
         String y = youtube(link);
         if (y != null) return "https://www.youtube.com/embed/" + y + "?autoplay=1&playsinline=1&rel=0&hl=iw";
         Matcher m = VIMEO.matcher(link);
-        return m.find() ? "https://player.vimeo.com/video/" + m.group(1) + "?autoplay=1" : null;
+        if (m.find()) return "https://player.vimeo.com/video/" + m.group(1) + "?autoplay=1";
+        m = DAILY.matcher(link);
+        if (m.find()) return "https://geo.dailymotion.com/player.html?video=" + m.group(1);
+        m = TIKTOK.matcher(link);
+        if (m.find()) return "https://www.tiktok.com/player/v1/" + m.group(1) + "?autoplay=1";
+        if (link.matches("https?://(www\\.|m\\.)?facebook\\.com/.*")) return "https://www.facebook.com/plugins/video.php?autoplay=1&href=" + Uri.encode(link);
+        return null;
     }
 
     static String site(String link) {

@@ -1,5 +1,6 @@
 set -x
 PK=il.shopsearch.app; mkdir -p out
+tapd() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null; adb shell input tap $(python3 ci/find.py "$1"); }
 snap() { adb exec-out screencap -p > out/$1.png; }
 adb shell wm size 1080x2340; adb shell wm density 420
 adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -26,11 +27,11 @@ adb shell am force-stop $PK; adb shell "am start -W -n $PK/.MainActivity --es q 
 adb shell input tap 540 1000; sleep 20; snap B-player; adb shell input keyevent 4; sleep 2
 adb shell input swipe 540 1700 540 700 600; sleep 2; snap C-scrolled
 adb shell uiautomator dump /sdcard/v.xml; adb pull /sdcard/v.xml out/videos.xml
-XY=$(python3 -c "
-import re;m=re.search('text=\"נוף הרי הגליל\".*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)',open('out/videos.xml').read());a=list(map(int,m.groups()));print((a[0]+a[2])//2,(a[1]+a[3])//2)")
-adb shell input tap $XY; sleep 5; snap D-page; adb shell input keyevent 4; sleep 1
+tapd "נוף הרי הגליל"; sleep 7; snap D-page; adb shell input keyevent 4; sleep 1
+adb shell input swipe 540 1700 540 900 600; sleep 2
+adb shell uiautomator dump /sdcard/v2.xml; adb pull /sdcard/v2.xml u.xml
+adb shell input tap $(python3 ci/find.py 10.0.2.2 last); sleep 32; snap D2-none; adb shell input keyevent 4; sleep 1
 grep -q "GET_PAGE\|/page" out/mock.log || { echo "video page not opened"; BAD=1; }
-tapd() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null; adb shell input tap $(python3 ci/find.py "$1"); }
 tapd הגדרות; sleep 2; snap E-settings
 tapd "חיפוש בטוח"; sleep 2; adb shell input text 1111111; sleep 1; tapd אישור; sleep 4; snap F-wrong
 adb shell input text 0000000; sleep 1; tapd אישור; sleep 4; snap G-off

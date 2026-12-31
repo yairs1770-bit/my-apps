@@ -20,13 +20,16 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-/** Plays one video. A bare player where the site offers one, otherwise the video's own page. */
+/** Plays one video. A bare player where the site offers one; elsewhere only the video itself is shown, never the page around it. */
 public class VideoActivity extends Activity {
     private WebView web;
     private FrameLayout root;
     private View full;
     private WebChromeClient.CustomViewCallback leave;
     private boolean bare;
+    private LinearLayout cover;
+    private ProgressBar wait;
+    private TextView say, back;
 
     static void open(Context c, Video v) {
         c.startActivity(new Intent(c, VideoActivity.class).putExtra("link", v.link).putExtra("title", v.title));
@@ -59,7 +62,16 @@ public class VideoActivity extends Activity {
 
         FrameLayout area = new FrameLayout(this);
         web = new WebView(this);
-        ProgressBar p = new ProgressBar(this);
+        cover = new LinearLayout(this);
+        cover.setOrientation(LinearLayout.VERTICAL); cover.setGravity(Gravity.CENTER);
+        cover.setBackgroundColor(Ui.NIGHT); cover.setClickable(true);
+        cover.setPadding(dp(32), dp(24), dp(32), dp(24));
+        wait = new ProgressBar(this);
+        say = Ui.text(this, "טוען את הסרטון…", 18, Ui.WHITE, false); say.setGravity(Gravity.CENTER);
+        back = Ui.button(this, "חזרה לסרטונים", true, v -> finish()); back.setVisibility(View.GONE);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2); sp.topMargin = dp(16);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2); bp.topMargin = dp(24);
+        cover.addView(wait, new LinearLayout.LayoutParams(dp(52), dp(52))); cover.addView(say, sp); cover.addView(back, bp);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
@@ -70,11 +82,9 @@ public class VideoActivity extends Activity {
                 String scheme = r.getUrl().getScheme();
                 if (!"http".equals(scheme) && !"https".equals(scheme)) return true;
                 if (!r.isForMainFrame()) return false;
-                if (bare) return true;
-                // Taps may move within the video's site, not wander to other sites.
-                return r.hasGesture() && !same(Uri.parse(link).getHost(), r.getUrl().getHost());
+                return bare || r.hasGesture(); // redirects are fine, wandering off is not
             }
-            @Override public void onPageFinished(WebView v, String u) { p.setVisibility(View.GONE); }
+            @Override public void onPageFinished(WebView v, String u) { if (bare) cover.setVisibility(View.GONE); }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onShowCustomView(View v, CustomViewCallback cb) {
@@ -88,16 +98,8 @@ public class VideoActivity extends Activity {
             @Override public void onHideCustomView() { exitFull(); }
         });
         area.addView(web, new FrameLayout.LayoutParams(-1, -1));
-        area.addView(p, new FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER));
+        area.addView(cover, new FrameLayout.LayoutParams(-1, -1));
         l.addView(area, new LinearLayout.LayoutParams(-1, 0, 1));
-        if (player != null) {
-            LinearLayout foot = new LinearLayout(this);
-            foot.setBackgroundColor(Ui.WHITE);
-            foot.setPadding(dp(16), dp(10), dp(16), dp(14));
-            foot.addView(Ui.button(this, "לא מתנגן? פתח את דף הסרטון", false, v -> { bare = false; foot.setVisibility(View.GONE); p.setVisibility(View.VISIBLE); web.loadUrl(link); }),
-                new LinearLayout.LayoutParams(-1, -2));
-            l.addView(foot);
-        }
         root.addView(l, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         bare = player != null;
@@ -107,13 +109,38 @@ public class VideoActivity extends Activity {
             web.loadDataWithBaseURL("https://il.shopsearch.app/", "<!DOCTYPE html><html><head><meta name=viewport content='width=device-width,initial-scale=1'>"
                 + "<style>html,body{margin:0;height:100%;background:#000}body{display:flex;align-items:center}iframe{border:0;width:100%;aspect-ratio:16/9;max-height:100%}</style></head><body><iframe referrerpolicy='strict-origin' allow='autoplay;fullscreen;encrypted-media;picture-in-picture' allowfullscreen src='"
                 + player.replace("&", "&amp;") + "'></iframe></body></html>", "text/html", "utf-8", null);
-        } else web.loadUrl(link);
+        } else { web.setBackgroundColor(0xFF000000); web.loadUrl(link); web.postDelayed(() -> focus(30), 800); }
     }
 
-    private static boolean same(String a, String b) {
-        if (a == null || b == null) return false;
-        a = a.replaceFirst("^(www|m)\\.", ""); b = b.replaceFirst("^(www|m)\\.", "");
-        return a.equals(b) || a.endsWith("." + b) || b.endsWith("." + a);
+    // Finds the page's main video (or its embedded player), stretches it over the window and hides everything else.
+    private static final String FOCUS = "(function(){"
+        + "var area=function(e){var r=e.getBoundingClientRect();return r.width*r.height};"
+        + "var top=function(l){return l.sort(function(a,b){return area(b)-area(a)})[0]};"
+        + "var v=[].slice.call(document.querySelectorAll('video')).filter(function(e){return e.currentSrc||e.src||e.srcObject||e.querySelector('source')});"
+        + "var live=v.filter(function(e){return !e.paused&&!e.muted});"
+        + "var e=top(live.length?live:v);"
+        + "if(!e)e=top([].slice.call(document.querySelectorAll('iframe')).filter(function(f){return /player|embed|video|youtu|vimeo|brightcove|kaltura|jwp/i.test(f.src)&&area(f)>20000}));"
+        + "if(!e){if(!window.__t)window.__t=0;if(++window.__t==6){var b=document.querySelector('[class*=play i][role=button],button[class*=play i],[aria-label*=play i],[aria-label*=\"הפעל\"]');if(b)b.click()}return 0}"
+        + "if(window.__e===e)return 1;"
+        + "if(window.__e)window.__e.classList.remove('__v');window.__e=e;"
+        + "if(!document.getElementById('__s')){var s=document.createElement('style');s.id='__s';s.textContent="
+        + "'html,body{background:#000!important;overflow:hidden!important}body *{visibility:hidden!important}.__a{transform:none!important;filter:none!important;contain:none!important;perspective:none!important;will-change:auto!important;overflow:visible!important;z-index:auto!important;opacity:1!important}"
+        + ".__v{visibility:visible!important;opacity:1!important;position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;transform:none!important;object-fit:contain!important;z-index:2147483647!important;background:#000!important}';document.documentElement.appendChild(s)}"
+        + "for(var p=e.parentElement;p&&p!==document.documentElement;p=p.parentElement)p.classList.add('__a');"
+        + "e.classList.add('__v');if(e.tagName=='VIDEO'){e.controls=true;var q=e.play();if(q&&q.catch)q.catch(function(){})}return 1})()";
+
+    private void focus(int tries) {
+        if (isDestroyed() || web == null) return;
+        web.evaluateJavascript(FOCUS, r -> {
+            if (isDestroyed()) return;
+            if ("1".equals(r)) { cover.setVisibility(View.GONE); if (tries > 0) web.postDelayed(() -> focus(tries - 1), 1500); return; }
+            if (tries > 0) { web.postDelayed(() -> focus(tries - 1), 700); return; }
+            if (cover.getVisibility() != View.VISIBLE) return;
+            web.loadUrl("about:blank");
+            wait.setVisibility(View.GONE);
+            say.setText("האתר הזה לא מאפשר לנגן את הסרטון כאן.\nנסה סרטון אחר מהרשימה.");
+            back.setVisibility(View.VISIBLE);
+        });
     }
 
     private void exitFull() {
@@ -128,5 +155,5 @@ public class VideoActivity extends Activity {
     @Override public void onBackPressed() { if (full != null) exitFull(); else finish(); }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onDestroy() { root.removeAllViews(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { root.removeAllViews(); web.destroy(); web = null; super.onDestroy(); }
 }
