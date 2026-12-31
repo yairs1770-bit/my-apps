@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         prefs = getSharedPreferences("app", MODE_PRIVATE);
         if (prefs.getString("key", "").isEmpty()) showKey(null); else showSearch();
+        String q = BuildConfig.DEBUG ? getIntent().getStringExtra("q") : null; // emulator test only
+        if (q != null && field != null) { field.setText(q); search(); }
     }
 
     private int dp(float v) { return Ui.dp(this, v); }
@@ -125,7 +127,11 @@ public class MainActivity extends Activity {
         head.addView(Ui.text(this, "חיפוש מוצרים", 24, Ui.TEXT, true));
         field = input("מה לחפש?");
         field.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        field.setOnEditorActionListener((v, a, e) -> { search(); return true; });
+        field.setOnEditorActionListener((v, a, e) -> {
+            // A physical Enter key reports both press and release; search only once.
+            if (e == null || e.getAction() == android.view.KeyEvent.ACTION_DOWN) search();
+            return true;
+        });
         head.addView(field, row(12));
         head.addView(Ui.button(this, "חפש", true, v -> search()), row(12));
         root.addView(head, new LinearLayout.LayoutParams(-1, -2));

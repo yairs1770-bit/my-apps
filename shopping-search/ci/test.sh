@@ -11,5 +11,7 @@ adb shell "run-as $PK sh -c 'mkdir -p shared_prefs; echo \"<map><string name=\\\
 adb shell am start -W -n $PK/.MainActivity; sleep 3; snap 2-home
 adb shell input tap 540 400; sleep 2; adb shell input text drill; adb shell input keyevent 66; sleep 60; snap 3-results
 adb shell uiautomator dump /sdcard/r.xml; adb pull /sdcard/r.xml out/result.xml
+[ $(grep -c "'ebay'" out/mock.log) = 1 ] || { echo "search sent more than once"; BAD=1; }
+adb shell am force-stop $PK; adb shell "am start -W -n $PK/.MainActivity --es q 'מקדחה חשמלית'"; sleep 25; snap 4-hebrew
 adb logcat -d | grep -E "AndroidRuntime|shopsearch|FATAL" | tail -80 > out/log.txt
-grep -q "מוצרים" out/result.xml && grep -q "49.90" out/result.xml
+grep -q "מוצרים" out/result.xml && grep -q "64.99" out/result.xml && grep -qi "drill" <(grep ebay out/mock.log | tail -1) && [ -z "$BAD" ]
