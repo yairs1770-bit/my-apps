@@ -65,8 +65,7 @@ final class Images {
 
     private static void put(ImageView v, String id, Bitmap b) {
         if (!id.equals(v.getTag())) return;
-        // A small picture stays sharp at its own size instead of being stretched.
-        v.setScaleType(b.getWidth() < 320 ? ImageView.ScaleType.CENTER_INSIDE : ImageView.ScaleType.CENTER_CROP);
+        // Always fills the card, even when only a small, soft picture exists: his choice.
         v.setImageBitmap(b);
     }
 

@@ -22,7 +22,7 @@ class H(BaseHTTPRequestHandler):
         elif p.path.startswith("/i"): i=int(p.path[2]); b=png(C[i],i%3); t="image/png"
         elif q["api_key"][0].startswith("bad"): code=401; b=b'{"error":"Invalid API key"}'
         elif q["engine"][0]=="google_videos":
-            n=int(q["start"][0]); L=["https://www.youtube.com/watch?v=aqz-KE-bpKQ","http://10.0.2.2:8099/page","http://10.0.2.2:8099/none"]
+            n=int(q["start"][0]); L=["https://www.youtube.com/watch?v=aqz-KE-bpKQ","https://www.google.com/url?q=http://10.0.2.2:8099/page","http://10.0.2.2:8099/none"]
             b=json.dumps({"video_results":[{"title":x,"link":L[i],"thumbnail":"http://10.0.2.2:8099/i%d"%(i+1),"duration":"12:42"} for i,x in enumerate(["Big Buck Bunny short film","נוף הרי הגליל","Mountain lakes from above"])] if n<20 else []}).encode()
         elif q["engine"][0]=="ebay_product": b=json.dumps({"product_results":{"media":[{"type":"image","image":[{"link":"http://10.0.2.2:8099/i%d"%i}]} for i in range(4)]}}).encode()
         elif q["engine"][0]=="amazon_product": b=json.dumps({"product_results":{"thumbnails":["http://10.0.2.2:8099/i%d"%i for i in range(3)]}}).encode()

@@ -31,8 +31,8 @@ final class Search {
             JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
             Video v = new Video();
-            v.title = o.optString("title"); v.link = o.optString("link");
-            if (v.title.isEmpty() || !v.link.startsWith("http")) continue;
+            v.title = o.optString("title"); v.link = Video.target(o.optString("link"));
+            if (v.title.isEmpty() || !v.link.startsWith("http") || Video.isGoogleSearch(v.link)) continue;
             String y = Video.youtube(v.link);
             v.thumb = y != null ? "https://i.ytimg.com/vi/" + y + "/hqdefault.jpg" : o.optString("thumbnail");
             v.duration = o.optString("duration"); v.site = Video.site(v.link);

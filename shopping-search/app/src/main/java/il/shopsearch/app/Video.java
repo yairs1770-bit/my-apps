@@ -26,6 +26,24 @@ final class Video {
         return null;
     }
 
+    /** Google sometimes wraps the video's address in one of its own. */
+    static String target(String link) {
+        if (!link.startsWith("http")) return link;
+        Uri u = Uri.parse(link);
+        if (!google(u) || !"/url".equals(u.getPath())) return link;
+        String t = u.getQueryParameter("url");
+        if (t == null) t = u.getQueryParameter("q");
+        return t != null && t.startsWith("http") ? t : link;
+    }
+
+    /** A search page is not a video, so it does not belong in the list. */
+    static boolean isGoogleSearch(String link) {
+        Uri u = Uri.parse(link);
+        return google(u) && ("/search".equals(u.getPath()) || "/url".equals(u.getPath()));
+    }
+
+    private static boolean google(Uri u) { return u.getHost() != null && u.getHost().matches("(www\\.)?google\\.(com|co\\.il)"); }
+
     static String site(String link) {
         String h = Uri.parse(link).getHost();
         if (h == null) return "";
