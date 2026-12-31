@@ -21,6 +21,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -147,7 +148,17 @@ public class MainActivity extends Activity {
             tabs[i].setOnClickListener(v -> select(at));
             bar.addView(tabs[i], new LinearLayout.LayoutParams(0, -2, 1));
         }
-        head.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout line = new LinearLayout(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.addView(bar, new LinearLayout.LayoutParams(0, -2, 1));
+        ImageView gear = new ImageView(this);
+        gear.setImageResource(R.drawable.gear); gear.setScaleType(ImageView.ScaleType.CENTER);
+        gear.setContentDescription("הגדרות");
+        gear.setOnClickListener(v -> settings());
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(dp(48), dp(48));
+        gp.setMarginStart(dp(6));
+        line.addView(gear, gp);
+        head.addView(line, new LinearLayout.LayoutParams(-1, -2));
         field = input("מה לחפש?");
         field.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         field.setOnEditorActionListener((v, a, e) -> {
@@ -166,8 +177,124 @@ public class MainActivity extends Activity {
         body = bodies[1];
         message("סרטונים מכל הרשת", "כתוב כל נושא, למשל נוף או חדשות, והסרטונים יופיעו כאן.", null, null);
         body = bodies[0];
-        message("מחפשים באיביי ובאמזון", "כתוב מוצר בעברית או באנגלית, והתוצאות יופיעו כאן עם תמונה ומחיר.", "החלפת מפתח", v -> showKey(null));
+        message("מחפשים באיביי ובאמזון", "כתוב מוצר בעברית או באנגלית, והתוצאות יופיעו כאן עם תמונה ומחיר.", null, null);
         select(0);
+    }
+
+    // ---- settings
+
+    private boolean safe() { return prefs.getBoolean("safe", true); }
+
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable g = Ui.shape(this, Ui.WHITE, 20);
+        g.setStroke(dp(1), Ui.LINE);
+        c.setBackground(g);
+        c.setPadding(dp(20), dp(18), dp(20), dp(18));
+        return c;
+    }
+
+    private void settings() {
+        hideKeyboard(field);
+        Dialog d = new Dialog(this, android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        l.setBackgroundColor(0xFFF1F3F4);
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setBackgroundColor(Ui.WHITE);
+        top.setPadding(dp(8), dp(8), dp(20), dp(8));
+        ImageView x = new ImageView(this);
+        x.setImageResource(R.drawable.close); x.setScaleType(ImageView.ScaleType.CENTER);
+        x.setContentDescription("סגור"); x.setOnClickListener(v -> d.dismiss());
+        top.addView(x, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        top.addView(Ui.text(this, "הגדרות", 22, Ui.TEXT, true));
+        l.addView(top, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout in = new LinearLayout(this);
+        in.setOrientation(LinearLayout.VERTICAL);
+        in.setPadding(dp(16), dp(20), dp(16), dp(24));
+        LinearLayout sc = card();
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(Ui.text(this, "חיפוש בטוח בסרטונים", 18, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
+        Switch sw = new Switch(this);
+        sw.setChecked(safe()); sw.setClickable(false); sw.setFocusable(false);
+        r.addView(sw);
+        sc.addView(r);
+        TextView st = Ui.text(this, "", 15, Ui.TEXT2, false);
+        Runnable state = () -> {
+            sw.setChecked(safe());
+            st.setText(safe() ? "פועל. גוגל מסנן תוכן בוטה מהתוצאות. כדי לכבות צריך קוד." : "כבוי. התוצאות לא מסוננות. לחץ כדי להפעיל שוב, בלי קוד.");
+            st.setTextColor(safe() ? Ui.TEXT2 : Ui.RED);
+        };
+        state.run();
+        sc.addView(st, row(6));
+        sc.setContentDescription("חיפוש בטוח");
+        sc.setOnClickListener(v -> {
+            if (safe()) askCode(() -> { prefs.edit().putBoolean("safe", false).apply(); state.run(); });
+            else { prefs.edit().putBoolean("safe", true).apply(); state.run(); }
+        });
+        in.addView(sc, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout kc = card();
+        kc.addView(Ui.text(this, "מפתח SerpApi", 18, Ui.TEXT, true));
+        kc.addView(Ui.text(this, "המפתח שמור בטלפון הזה.", 15, Ui.TEXT2, false), row(4));
+        kc.addView(Ui.button(this, "החלפת מפתח", false, v -> { d.dismiss(); showKey(null); }), row(14));
+        in.addView(kc, row(14));
+        TextView ver = Ui.text(this, "גרסה " + BuildConfig.VERSION_NAME, 14, Ui.TEXT2, false);
+        ver.setGravity(Gravity.CENTER);
+        in.addView(ver, row(20));
+        ScrollView s = new ScrollView(this);
+        s.addView(in);
+        l.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
+        d.setContentView(l);
+        d.getWindow().setStatusBarColor(Ui.WHITE);
+        d.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        d.show();
+    }
+
+    private void askCode(Runnable ok) {
+        Dialog d = new Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout c = card();
+        c.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        c.setPadding(dp(24), dp(24), dp(24), dp(20));
+        c.addView(Ui.text(this, "כיבוי החיפוש הבטוח", 21, Ui.TEXT, true));
+        c.addView(Ui.text(this, "הקלד את הקוד הסודי.", 16, Ui.TEXT2, false), row(4));
+        EditText e = input("");
+        e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        e.setGravity(Gravity.CENTER); e.setTextSize(24);
+        e.setContentDescription("קוד סודי");
+        c.addView(e, row(16));
+        TextView err = Ui.text(this, "", 15, Ui.RED, false);
+        err.setVisibility(View.GONE);
+        c.addView(err, row(8));
+        TextView[] b = new TextView[1];
+        b[0] = Ui.button(this, "אישור", true, v -> {
+            String code = e.getText().toString();
+            if (code.isEmpty()) return;
+            b[0].setEnabled(false);
+            pool.execute(() -> {
+                boolean good = Lock.opens(code);
+                runOnUiThread(() -> {
+                    b[0].setEnabled(true);
+                    if (!d.isShowing()) return;
+                    if (good) { d.dismiss(); ok.run(); return; }
+                    e.setText(""); err.setText("הקוד לא נכון"); err.setVisibility(View.VISIBLE);
+                });
+            });
+        });
+        c.addView(b[0], row(16));
+        c.addView(Ui.button(this, "ביטול", false, v -> d.dismiss()), row(8));
+        d.setContentView(c);
+        android.view.Window w = d.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        w.setLayout(getResources().getDisplayMetrics().widthPixels - dp(40), -2);
+        w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        d.show();
+        e.requestFocus();
     }
 
     /** Each tab keeps its own words and results, so going back costs no search. */
@@ -298,7 +425,7 @@ public class MainActivity extends Activity {
         loading("מחפש סרטונים…");
         pool.execute(() -> {
             try {
-                List<Video> found = Search.videos(q, 0, key);
+                List<Video> found = Search.videos(q, 0, safe(), key);
                 ui(1, id, () -> { if (found.isEmpty()) problem(null, "לא נמצאו סרטונים"); else new Videos(q, key, id, found).show(); });
             } catch (Exception e) { ui(1, id, () -> problem(e, null)); }
         });
@@ -345,7 +472,7 @@ public class MainActivity extends Activity {
             busy = true; more = "טוען…"; notifyItemChanged(list.size());
             pool.execute(() -> {
                 try {
-                    List<Video> l = Search.videos(q, next, key);
+                    List<Video> l = Search.videos(q, next, safe(), key);
                     ui(1, id, () -> {
                         int at = list.size();
                         busy = false; more = "עוד סרטונים"; next += 10;

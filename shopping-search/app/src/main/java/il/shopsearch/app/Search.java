@@ -23,9 +23,9 @@ final class Search {
         return parse(get("engine=amazon&amazon_domain=amazon.com&k=", q, key), "Amazon");
     }
 
-    /** Videos from the whole web, ten per page. Google SafeSearch stays on. */
-    static List<Video> videos(String q, int start, String key) throws Exception {
-        JSONArray a = get("engine=google_videos&safe=active&gl=il&hl=iw&start=" + start + "&q=", q, key).optJSONArray("video_results");
+    /** Videos from the whole web, ten per page. Google SafeSearch is on unless he turned it off with the code. */
+    static List<Video> videos(String q, int start, boolean safe, String key) throws Exception {
+        JSONArray a = get("engine=google_videos&safe=" + (safe ? "active" : "off") + "&gl=il&hl=iw&start=" + start + "&q=", q, key).optJSONArray("video_results");
         List<Video> out = new ArrayList<>();
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);

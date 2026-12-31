@@ -6,13 +6,14 @@ android {
         applicationId 'il.shopsearch.app'
         minSdk 26
         targetSdk 34
-        versionCode 3
-        versionName '0.3'
+        versionCode 4
+        versionName '0.4'
         buildConfigField 'String', 'ENDPOINT', '"https://serpapi.com"'
+        buildConfigField 'String', 'CODE', '"d4d19748ab96c053f610eeb4ab2b6df8c263653d2932f08b9833544280236ee7"'
     }
     buildFeatures { buildConfig true }
     buildTypes {
-        debug { buildConfigField 'String', 'ENDPOINT', '"http://10.0.2.2:8099"'; ndk { abiFilters 'x86_64' } }
+        debug { buildConfigField 'String', 'CODE', '"3543e049c7919da78580d501487acafa69ca7aef02405cb918e4746faa1f4cf1"'; buildConfigField 'String', 'ENDPOINT', '"http://10.0.2.2:8099"'; ndk { abiFilters 'x86_64' } }
         release { minifyEnabled false; ndk { abiFilters 'arm64-v8a' } }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
