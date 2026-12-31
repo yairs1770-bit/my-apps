@@ -1,0 +1,33 @@
+name: shopping-search
+on: { push: { branches: [main], paths: ['shopping-search/**','.github/workflows/shopping-search.yml'] } }
+defaults: { run: { working-directory: shopping-search } }
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.11.1 }
+      - name: Build
+        run: |
+          gradle --no-daemon assembleRelease assembleDebug
+          mkdir -p out
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk out/unsigned.apk
+          cp $BT/lib/apksigner.jar out/
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Emulator test
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, working-directory: shopping-search, script: bash ci/test.sh }
+      - name: Publish
+        if: always()
+        run: |
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git checkout -q --orphan shopping-search-output; git rm -rq --cached ..; git add -f out; git commit -qm "Build output"; git push -qf origin shopping-search-output

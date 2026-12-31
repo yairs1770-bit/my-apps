@@ -1,0 +1,78 @@
+package il.shopsearch.app;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.List;
+
+final class Search {
+    static final class KeyException extends IOException {}
+    static final class QuotaException extends IOException {}
+
+    static List<Item> ebay(String q, String key) throws Exception {
+        return parse(get("engine=ebay&ebay_domain=ebay.com&_nkw=", q, key), "eBay");
+    }
+
+    static List<Item> amazon(String q, String key) throws Exception {
+        return parse(get("engine=amazon&amazon_domain=amazon.com&k=", q, key), "Amazon");
+    }
+
+    private static JSONObject get(String params, String q, String key) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(BuildConfig.ENDPOINT + "/search.json?" + params
+            + URLEncoder.encode(q, "UTF-8") + "&api_key=" + URLEncoder.encode(key, "UTF-8")).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(60000);
+        try {
+            int code = c.getResponseCode();
+            if (code == 401 || code == 403) throw new KeyException();
+            if (code == 429) throw new QuotaException();
+            if (code >= 400) throw new IOException("HTTP " + code);
+            return new JSONObject(new String(read(c.getInputStream()), "UTF-8"));
+        } finally { c.disconnect(); }
+    }
+
+    static byte[] read(InputStream in) throws IOException {
+        try (InputStream i = in) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] b = new byte[16384];
+            for (int n; (n = i.read(b)) > 0; ) o.write(b, 0, n);
+            return o.toByteArray();
+        }
+    }
+
+    private static List<Item> parse(JSONObject j, String shop) {
+        List<Item> out = new ArrayList<>();
+        JSONArray a = j.optJSONArray("organic_results");
+        for (int i = 0; a != null && i < a.length() && out.size() < 24; i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            Item t = new Item();
+            t.title = o.optString("title"); t.image = o.optString("thumbnail"); t.shop = shop;
+            if (t.title.isEmpty() || t.image.isEmpty()) continue;
+            t.price = price(o.opt("price"));
+            double r = o.optDouble("rating", 0);
+            String cond = o.optString("condition");
+            if (cond.startsWith("Brand New") || cond.startsWith("New")) t.note = "חדש";
+            else if (cond.startsWith("Pre-Owned") || cond.startsWith("Used")) t.note = "משומש";
+            else if (cond.contains("Refurbished")) t.note = "מחודש";
+            else if (r > 0) t.note = "דירוג " + r;
+            else t.note = "";
+            out.add(t);
+        }
+        return out;
+    }
+
+    private static String price(Object p) {
+        if (p instanceof String) return (String) p;
+        if (!(p instanceof JSONObject)) return "";
+        JSONObject o = (JSONObject) p;
+        if (o.has("raw")) return o.optString("raw");
+        String from = price(o.opt("from")), to = price(o.opt("to"));
+        return from.isEmpty() ? to : to.isEmpty() ? from : from + " - " + to;
+    }
+}
