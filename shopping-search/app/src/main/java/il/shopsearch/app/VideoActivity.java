@@ -26,7 +26,7 @@ public class VideoActivity extends Activity {
     private FrameLayout root;
     private View full;
     private WebChromeClient.CustomViewCallback leave;
-    private boolean bare;
+    private boolean bare, failed;
     private LinearLayout cover;
     private ProgressBar wait;
     private TextView say, back;
@@ -84,7 +84,17 @@ public class VideoActivity extends Activity {
                 if (!r.isForMainFrame()) return false;
                 return bare || r.hasGesture(); // redirects are fine, wandering off is not
             }
-            @Override public void onPageFinished(WebView v, String u) { if (bare) cover.setVisibility(View.GONE); }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, android.webkit.WebResourceError e) {
+                if (r.isForMainFrame() || player != null && r.getUrl().toString().equals(player)) fail("הסרטון לא נטען. ייתכן שהסינון בטלפון או האתר חוסמים אותו.", "קוד " + e.getErrorCode());
+            }
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, android.webkit.WebResourceResponse e) {
+                if (r.isForMainFrame() || player != null && r.getUrl().toString().equals(player)) fail("האתר לא נתן לטעון את הסרטון.", "קוד " + e.getStatusCode());
+            }
+            @Override public void onReceivedSslError(WebView v, android.webkit.SslErrorHandler h, android.net.http.SslError e) {
+                h.cancel();
+                fail("החיבור לאתר לא אושר. ייתכן שזה קשור לסינון בטלפון.", "קוד אבטחה " + e.getPrimaryError());
+            }
+            @Override public void onPageFinished(WebView v, String u) { if (bare && !failed) cover.setVisibility(View.GONE); }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onShowCustomView(View v, CustomViewCallback cb) {
@@ -109,7 +119,7 @@ public class VideoActivity extends Activity {
             web.loadDataWithBaseURL("https://il.shopsearch.app/", "<!DOCTYPE html><html><head><meta name=viewport content='width=device-width,initial-scale=1'>"
                 + "<style>html,body{margin:0;height:100%;background:#000}body{display:flex;align-items:center}iframe{border:0;width:100%;aspect-ratio:16/9;max-height:100%}</style></head><body><iframe referrerpolicy='strict-origin' allow='autoplay;fullscreen;encrypted-media;picture-in-picture' allowfullscreen src='"
                 + player.replace("&", "&amp;") + "'></iframe></body></html>", "text/html", "utf-8", null);
-        } else { web.setBackgroundColor(0xFF000000); web.loadUrl(link); web.postDelayed(() -> focus(30), 800); }
+        } else { web.setBackgroundColor(0xFF000000); web.loadUrl(link); web.postDelayed(() -> focus(40), 800); }
     }
 
     // Finds the page's main video (or its embedded player), stretches it over the window and hides everything else.
@@ -130,17 +140,25 @@ public class VideoActivity extends Activity {
         + "e.classList.add('__v');if(e.tagName=='VIDEO'){e.controls=true;var q=e.play();if(q&&q.catch)q.catch(function(){})}return 1})()";
 
     private void focus(int tries) {
-        if (isDestroyed() || web == null) return;
+        if (isDestroyed() || web == null || failed) return;
         web.evaluateJavascript(FOCUS, r -> {
-            if (isDestroyed()) return;
+            if (isDestroyed() || failed) return;
             if ("1".equals(r)) { cover.setVisibility(View.GONE); if (tries > 0) web.postDelayed(() -> focus(tries - 1), 1500); return; }
             if (tries > 0) { web.postDelayed(() -> focus(tries - 1), 700); return; }
             if (cover.getVisibility() != View.VISIBLE) return;
-            web.loadUrl("about:blank");
-            wait.setVisibility(View.GONE);
-            say.setText("האתר הזה לא מאפשר לנגן את הסרטון כאן.\nנסה סרטון אחר מהרשימה.");
-            back.setVisibility(View.VISIBLE);
+            fail("לא נמצא בדף הזה סרטון שאפשר לנגן כאן.", "קוד 0");
         });
+    }
+
+    private void fail(String text, String code) {
+        if (failed || isDestroyed()) return;
+        failed = true;
+        web.stopLoading();
+        web.setVisibility(View.GONE);
+        cover.setVisibility(View.VISIBLE);
+        wait.setVisibility(View.GONE);
+        say.setText(text + "\nנסה סרטון אחר מהרשימה.\n\n" + Video.site(getIntent().getStringExtra("link")) + ", " + code);
+        back.setVisibility(View.VISIBLE);
     }
 
     private void exitFull() {

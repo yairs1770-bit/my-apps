@@ -34,6 +34,66 @@ final class Images {
         });
     }
 
+    /** Search results carry only a tiny preview, so a sharp picture is taken from the video's own page. */
+    static void poster(ImageView v, Video t) {
+        String id = "poster:" + t.link;
+        v.setTag(id);
+        Bitmap hit = CACHE.get(id);
+        if (hit != null) { put(v, id, hit); return; }
+        v.setImageBitmap(null);
+        POOL.execute(() -> {
+            if (!id.equals(v.getTag())) return;
+            Bitmap b = null;
+            String y = Video.youtube(t.link);
+            if (y != null) b = quiet("https://i.ytimg.com/vi/" + y + "/hq720.jpg");
+            if (b == null && t.thumb.startsWith("http")) {
+                b = quiet(t.thumb);
+                Bitmap small = b;
+                if (small != null) UI.post(() -> put(v, id, small));
+            }
+            if (y == null && (b == null || b.getWidth() < 480)) {
+                String big = pagePicture(t.link);
+                Bitmap s = big == null ? null : quiet(big);
+                if (s != null && (b == null || s.getWidth() > b.getWidth())) b = s;
+            }
+            if (b == null) return;
+            CACHE.put(id, b);
+            Bitmap r = b;
+            UI.post(() -> put(v, id, r));
+        });
+    }
+
+    private static void put(ImageView v, String id, Bitmap b) {
+        if (!id.equals(v.getTag())) return;
+        // A small picture stays sharp at its own size instead of being stretched.
+        v.setScaleType(b.getWidth() < 320 ? ImageView.ScaleType.CENTER_INSIDE : ImageView.ScaleType.CENTER_CROP);
+        v.setImageBitmap(b);
+    }
+
+    private static Bitmap quiet(String url) { try { return fetch(url, 1000); } catch (Exception e) { return null; } }
+
+    private static String pagePicture(String link) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(link).openConnection();
+            c.setConnectTimeout(8000); c.setReadTimeout(10000);
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36");
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream in = c.getInputStream()) {
+                byte[] b = new byte[16384];
+                for (int n; o.size() < 400000 && (n = in.read(b)) > 0; ) o.write(b, 0, n);
+            } finally { c.disconnect(); }
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("<meta[^>]+(?:og:image|twitter:image)[^>]*>", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(o.toString("UTF-8"));
+            while (m.find()) {
+                java.util.regex.Matcher u = java.util.regex.Pattern.compile("content\\s*=\\s*[\"']([^\"']+)").matcher(m.group());
+                if (u.find()) {
+                    String s = new URL(new URL(link), u.group(1).replace("&amp;", "&")).toString();
+                    if (s.matches("(?i)https?://.*")) return BuildConfig.DEBUG ? s : s.replaceFirst("(?i)^http:", "https:");
+                }
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
     private static Bitmap fetch(String url, int size) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000); c.setReadTimeout(20000);

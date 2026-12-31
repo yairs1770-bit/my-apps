@@ -30,7 +30,8 @@ adb shell uiautomator dump /sdcard/v.xml; adb pull /sdcard/v.xml out/videos.xml
 tapd "נוף הרי הגליל"; sleep 7; snap D-page; adb shell input keyevent 4; sleep 1
 adb shell input swipe 540 1700 540 900 600; sleep 2
 adb shell uiautomator dump /sdcard/v2.xml; adb pull /sdcard/v2.xml u.xml
-adb shell input tap $(python3 ci/find.py 10.0.2.2 last); sleep 32; snap D2-none; adb shell input keyevent 4; sleep 1
+adb shell input tap $(python3 ci/find.py 10.0.2.2 last); sleep 40; snap D2-none; adb shell input keyevent 4; sleep 1
+grep -q "/big" out/mock.log || { echo "poster not opened"; BAD=1; }
 grep -q "GET_PAGE\|/page" out/mock.log || { echo "video page not opened"; BAD=1; }
 tapd הגדרות; sleep 2; snap E-settings
 tapd "חיפוש בטוח"; sleep 2; adb shell input text 1111111; sleep 1; tapd אישור; sleep 4; snap F-wrong

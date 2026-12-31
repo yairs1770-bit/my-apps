@@ -543,7 +543,7 @@ public class MainActivity extends Activity {
             c.title.setText(v.title); c.site.setText(v.site);
             c.time.setText(v.duration); c.time.setVisibility(v.duration.isEmpty() ? View.GONE : View.VISIBLE);
             c.itemView.setOnClickListener(x -> VideoActivity.open(MainActivity.this, v));
-            if (v.thumb.startsWith("http")) Images.load(c.image, v.thumb); else { c.image.setTag(null); c.image.setImageBitmap(null); }
+            Images.poster(c.image, v);
         }
     }
 
