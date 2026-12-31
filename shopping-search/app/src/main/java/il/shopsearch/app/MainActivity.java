@@ -47,14 +47,18 @@ public class MainActivity extends Activity {
     private EditText field;
     private FrameLayout body;
     private RecyclerView.Adapter<?> adapter;
-    private int run;
+    private final FrameLayout[] bodies = new FrameLayout[2];
+    private final TextView[] tabs = new TextView[2];
+    private final String[] queries = {"", ""};
+    private final int[] runs = new int[2];
+    private int mode; // 0 products, 1 videos
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("app", MODE_PRIVATE);
         if (prefs.getString("key", "").isEmpty()) showKey(null); else showSearch();
         String q = BuildConfig.DEBUG ? getIntent().getStringExtra("q") : null; // emulator test only
-        if (q != null && field != null) { field.setText(q); search(); }
+        if (q != null && field != null) { if (getIntent().hasExtra("video")) select(1); field.setText(q); search(); }
     }
 
     private int dp(float v) { return Ui.dp(this, v); }
@@ -80,7 +84,7 @@ public class MainActivity extends Activity {
     // ---- first launch
 
     private void showKey(String error) {
-        run++;
+        runs[0]++; runs[1]++;
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(dp(24), dp(40), dp(24), dp(24));
@@ -133,7 +137,17 @@ public class MainActivity extends Activity {
         head.setBackgroundColor(Ui.WHITE);
         head.setElevation(dp(3));
         head.setPadding(dp(16), dp(16), dp(16), dp(16));
-        head.addView(Ui.text(this, "חיפוש מוצרים", 24, Ui.TEXT, true));
+        LinearLayout bar = new LinearLayout(this);
+        bar.setBackground(Ui.shape(this, 0xFFF1F3F4, 26));
+        bar.setPadding(dp(4), dp(4), dp(4), dp(4));
+        for (int i = 0; i < 2; i++) {
+            int at = i;
+            tabs[i] = Ui.text(this, i == 0 ? "מוצרים" : "סרטונים", 16, Ui.TEXT2, true);
+            tabs[i].setGravity(Gravity.CENTER); tabs[i].setMinHeight(dp(44));
+            tabs[i].setOnClickListener(v -> select(at));
+            bar.addView(tabs[i], new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        head.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         field = input("מה לחפש?");
         field.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         field.setOnEditorActionListener((v, a, e) -> {
@@ -144,10 +158,31 @@ public class MainActivity extends Activity {
         head.addView(field, row(12));
         head.addView(Ui.button(this, "חפש", true, v -> search()), row(12));
         root.addView(head, new LinearLayout.LayoutParams(-1, -2));
-        body = new FrameLayout(this);
-        root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
+        for (int i = 0; i < 2; i++) {
+            bodies[i] = new FrameLayout(this);
+            root.addView(bodies[i], new LinearLayout.LayoutParams(-1, 0, 1));
+        }
         setContentView(root);
+        body = bodies[1];
+        message("סרטונים מכל הרשת", "כתוב כל נושא, למשל נוף או חדשות, והסרטונים יופיעו כאן.", null, null);
+        body = bodies[0];
         message("מחפשים באיביי ובאמזון", "כתוב מוצר בעברית או באנגלית, והתוצאות יופיעו כאן עם תמונה ומחיר.", "החלפת מפתח", v -> showKey(null));
+        select(0);
+    }
+
+    /** Each tab keeps its own words and results, so going back costs no search. */
+    private void select(int to) {
+        queries[mode] = field.getText().toString();
+        mode = to;
+        body = bodies[to];
+        field.setText(queries[to]); field.setSelection(field.length());
+        field.setHint(to == 0 ? "איזה מוצר לחפש?" : "איזה סרטון לחפש?");
+        for (int i = 0; i < 2; i++) {
+            bodies[i].setVisibility(i == to ? View.VISIBLE : View.GONE);
+            tabs[i].setBackground(i == to ? Ui.shape(this, Ui.SEL, 22) : null);
+            tabs[i].setTextColor(i == to ? Ui.ON_SEL : Ui.TEXT2);
+            tabs[i].setSelected(i == to);
+        }
     }
 
     private void message(String title, String text, String action, View.OnClickListener l) {
@@ -185,7 +220,14 @@ public class MainActivity extends Activity {
         v.clearFocus();
     }
 
-    private void ui(int id, Runnable r) { runOnUiThread(() -> { if (id == run && !isDestroyed()) r.run(); }); }
+    private void ui(int m, int id, Runnable r) {
+        runOnUiThread(() -> {
+            if (id != runs[m] || isDestroyed()) return;
+            FrameLayout shown = body;
+            body = bodies[m]; r.run(); // write to the tab that asked, even if he moved to the other one
+            body = shown;
+        });
+    }
 
     private static Exception failure(Future<List<Item>> f, List<Item> into) {
         try { into.addAll(f.get()); return null; }
@@ -197,7 +239,8 @@ public class MainActivity extends Activity {
         String q = field.getText().toString().trim();
         if (q.isEmpty()) { field.requestFocus(); return; }
         hideKeyboard(field);
-        int id = ++run;
+        if (mode == 1) { videos(q); return; }
+        int id = ++runs[0];
         String key = prefs.getString("key", "");
         boolean first = !prefs.getBoolean("model", false);
         loading(first ? "מוריד את התרגום לעברית.\nזה קורה רק בפעם הראשונה." : "מחפש באיביי ובאמזון…");
@@ -208,12 +251,12 @@ public class MainActivity extends Activity {
             if (Hebrew.isHebrew(q)) {
                 try { if (!he) throw new Exception(); query = Hebrew.toEnglish(q); }
                 catch (Exception e) {
-                    ui(id, () -> message("התרגום עוד לא ירד", "בדוק את החיבור לאינטרנט ונסה שוב. אפשר גם לחפש בינתיים באנגלית.", "נסה שוב", v -> search()));
+                    ui(0, id, () -> message("התרגום עוד לא ירד", "בדוק את החיבור לאינטרנט ונסה שוב. אפשר גם לחפש בינתיים באנגלית.", "נסה שוב", v -> search()));
                     return;
                 }
             }
             String en = query;
-            if (first) ui(id, () -> loading("מחפש באיביי ובאמזון…"));
+            if (first) ui(0, id, () -> loading("מחפש באיביי ובאמזון…"));
             Callable<List<Item>> ce = () -> Search.ebay(en, key), ca = () -> Search.amazon(en, key);
             Future<List<Item>> fe = pool.submit(ce), fa = pool.submit(ca);
             List<Item> e = new ArrayList<>(), a = new ArrayList<>(), all = new ArrayList<>();
@@ -224,26 +267,160 @@ public class MainActivity extends Activity {
             }
             if (all.isEmpty()) {
                 Exception x = xe != null ? xe : xa;
-                ui(id, () -> {
-                    if (x instanceof Search.KeyException) showKey("SerpApi לא קיבל את המפתח. העתק אותו שוב והדבק כאן.");
-                    else if (x instanceof Search.QuotaException) message("נגמרו החיפושים", "המכסה של SerpApi נוצלה. היא תתחדש לפי המסלול שלך.", null, null);
-                    else if (x != null) message("החיפוש לא הצליח", "בדוק את החיבור לאינטרנט ונסה שוב. אם זה חוזר, ייתכן שהסינון בטלפון חוסם את serpapi.com.", "נסה שוב", v -> search());
-                    else message("לא נמצאו מוצרים", "נסה מילה אחרת או תיאור קצר יותר.", null, null);
-                });
+                ui(0, id, () -> problem(x, "לא נמצאו מוצרים"));
                 return;
             }
             String missing = xe != null ? "איביי לא ענה, מוצגות תוצאות מאמזון" : xa != null ? "אמזון לא ענה, מוצגות תוצאות מאיביי" : null;
-            ui(id, () -> results(all, missing));
+            ui(0, id, () -> results(all, missing));
             if (!he) return;
-            for (int i = 0; i < all.size() && id == run; i++) {
+            for (int i = 0; i < all.size() && id == runs[0]; i++) {
                 try {
                     String t = Hebrew.toHebrew(all.get(i).title);
                     int at = i;
-                    ui(id, () -> { all.get(at).title = t; adapter.notifyItemChanged(at, "title"); });
+                    ui(0, id, () -> { all.get(at).title = t; adapter.notifyItemChanged(at, "title"); });
                 } catch (Exception ignored) { }
             }
         });
     }
+
+    private void problem(Exception x, String none) {
+        if (x instanceof Search.KeyException) showKey("SerpApi לא קיבל את המפתח. העתק אותו שוב והדבק כאן.");
+        else if (x instanceof Search.QuotaException) message("נגמרו החיפושים", "המכסה של SerpApi נוצלה. היא תתחדש לפי המסלול שלך.", null, null);
+        else if (x != null) message("החיפוש לא הצליח", "בדוק את החיבור לאינטרנט ונסה שוב. אם זה חוזר, ייתכן שהסינון בטלפון חוסם את serpapi.com.", "נסה שוב", v -> search());
+        else message(none, "נסה מילה אחרת או תיאור קצר יותר.", null, null);
+    }
+
+    // ---- videos
+
+    private void videos(String q) {
+        int id = ++runs[1];
+        String key = prefs.getString("key", "");
+        loading("מחפש סרטונים…");
+        pool.execute(() -> {
+            try {
+                List<Video> found = Search.videos(q, 0, key);
+                ui(1, id, () -> { if (found.isEmpty()) problem(null, "לא נמצאו סרטונים"); else new Videos(q, key, id, found).show(); });
+            } catch (Exception e) { ui(1, id, () -> problem(e, null)); }
+        });
+    }
+
+    private static final class Clip extends RecyclerView.ViewHolder {
+        ImageView image; TextView title, site, time;
+        Clip(View v) { super(v); }
+    }
+
+    private final class Videos extends RecyclerView.Adapter<Clip> {
+        final List<Video> list; final String q, key; final int id;
+        int next = 10; boolean busy, end; String more = "עוד סרטונים";
+
+        Videos(String q, String key, int id, List<Video> l) { this.q = q; this.key = key; this.id = id; list = new ArrayList<>(l); }
+
+        void show() {
+            RecyclerView r = new RecyclerView(MainActivity.this);
+            r.setLayoutManager(new LinearLayoutManager(MainActivity.this));
+            r.setPadding(dp(16), dp(10), dp(16), dp(20)); r.setClipToPadding(false);
+            r.setItemAnimator(null);
+            r.setAdapter(this);
+            body.removeAllViews();
+            body.addView(r, new FrameLayout.LayoutParams(-1, -1));
+            hebrew(0, new ArrayList<>(list));
+        }
+
+        /** Foreign titles turn to Hebrew when the language model is already on the phone. */
+        void hebrew(int from, List<Video> part) {
+            if (!prefs.getBoolean("model", false)) return;
+            pool.execute(() -> {
+                if (!Hebrew.prepare()) return;
+                for (int i = 0; i < part.size(); i++) {
+                    Video v = part.get(i);
+                    if (Hebrew.isHebrew(v.title)) continue;
+                    try { String t = Hebrew.toHebrew(v.title); int at = from + i; ui(1, id, () -> { v.title = t; notifyItemChanged(at, "title"); }); }
+                    catch (Exception ignored) { }
+                }
+            });
+        }
+
+        void loadMore() {
+            if (busy) return;
+            busy = true; more = "טוען…"; notifyItemChanged(list.size());
+            pool.execute(() -> {
+                try {
+                    List<Video> l = Search.videos(q, next, key);
+                    ui(1, id, () -> {
+                        int at = list.size();
+                        busy = false; more = "עוד סרטונים"; next += 10;
+                        if (l.isEmpty()) { end = true; notifyItemRemoved(at); return; }
+                        list.addAll(l); notifyItemRangeInserted(at, l.size());
+                        notifyItemChanged(list.size());
+                        hebrew(at, l);
+                    });
+                } catch (Exception e) {
+                    ui(1, id, () -> { busy = false; more = e instanceof Search.QuotaException ? "נגמרה המכסה" : "לא הצליח, נסה שוב"; notifyItemChanged(list.size()); });
+                }
+            });
+        }
+
+        @Override public int getItemCount() { return list.size() + (end ? 0 : 1); }
+        @Override public int getItemViewType(int i) { return i == list.size() ? 1 : 0; }
+
+        @Override public Clip onCreateViewHolder(ViewGroup p, int type) {
+            RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(-1, -2);
+            lp.setMargins(0, dp(7), 0, dp(7));
+            if (type == 1) {
+                TextView t = Ui.button(MainActivity.this, "", false, v -> loadMore());
+                t.setLayoutParams(lp);
+                Clip c = new Clip(t); c.title = t;
+                return c;
+            }
+            LinearLayout l = new LinearLayout(MainActivity.this);
+            l.setOrientation(LinearLayout.VERTICAL);
+            l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            GradientDrawable g = Ui.shape(MainActivity.this, Ui.WHITE, 18);
+            g.setStroke(dp(1), Ui.LINE);
+            l.setBackground(g); l.setClipToOutline(true); l.setLayoutParams(lp);
+            Clip c = new Clip(l);
+            FrameLayout top = new FrameLayout(MainActivity.this);
+            top.setBackgroundColor(0xFFE8EAED);
+            c.image = new ImageView(MainActivity.this);
+            c.image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            top.addView(c.image, new FrameLayout.LayoutParams(-1, -1));
+            ImageView play = new ImageView(MainActivity.this);
+            play.setImageResource(R.drawable.play);
+            top.addView(play, new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER));
+            c.time = Ui.text(MainActivity.this, "", 14, Ui.WHITE, true);
+            c.time.setBackground(Ui.shape(MainActivity.this, Ui.NIGHT, 8));
+            c.time.setPadding(dp(8), dp(2), dp(8), dp(2));
+            FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+            tp.setMargins(dp(10), dp(10), dp(10), dp(10));
+            top.addView(c.time, tp);
+            l.addView(top, new LinearLayout.LayoutParams(-1, (getResources().getDisplayMetrics().widthPixels - dp(32)) * 9 / 16));
+            LinearLayout t = new LinearLayout(MainActivity.this);
+            t.setOrientation(LinearLayout.VERTICAL);
+            t.setPadding(dp(16), dp(12), dp(16), dp(14));
+            c.title = Ui.text(MainActivity.this, "", 17, Ui.TEXT, true);
+            c.title.setMaxLines(2); c.title.setEllipsize(TextUtils.TruncateAt.END);
+            c.title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG_RTL);
+            c.site = Ui.text(MainActivity.this, "", 14, Ui.TEXT2, false);
+            t.addView(c.title); t.addView(c.site, row(4));
+            l.addView(t);
+            return c;
+        }
+
+        @Override public void onBindViewHolder(Clip c, int i, List<Object> payloads) {
+            if (payloads.isEmpty() || i == list.size()) onBindViewHolder(c, i); else c.title.setText(list.get(i).title);
+        }
+
+        @Override public void onBindViewHolder(Clip c, int i) {
+            if (i == list.size()) { c.title.setText(more); return; }
+            Video v = list.get(i);
+            c.title.setText(v.title); c.site.setText(v.site);
+            c.time.setText(v.duration); c.time.setVisibility(v.duration.isEmpty() ? View.GONE : View.VISIBLE);
+            c.itemView.setOnClickListener(x -> VideoActivity.open(MainActivity.this, v));
+            if (v.thumb.startsWith("http")) Images.load(c.image, v.thumb); else { c.image.setTag(null); c.image.setImageBitmap(null); }
+        }
+    }
+
+    // ---- products
 
     private void results(List<Item> list, String note) {
         items.clear(); items.addAll(list);

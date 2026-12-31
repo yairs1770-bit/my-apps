@@ -23,6 +23,24 @@ final class Search {
         return parse(get("engine=amazon&amazon_domain=amazon.com&k=", q, key), "Amazon");
     }
 
+    /** Videos from the whole web, ten per page. Google SafeSearch stays on. */
+    static List<Video> videos(String q, int start, String key) throws Exception {
+        JSONArray a = get("engine=google_videos&safe=active&gl=il&hl=iw&start=" + start + "&q=", q, key).optJSONArray("video_results");
+        List<Video> out = new ArrayList<>();
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            Video v = new Video();
+            v.title = o.optString("title"); v.link = o.optString("link");
+            if (v.title.isEmpty() || !v.link.startsWith("http")) continue;
+            String y = Video.youtube(v.link);
+            v.thumb = y != null ? "https://i.ytimg.com/vi/" + y + "/hqdefault.jpg" : o.optString("thumbnail");
+            v.duration = o.optString("duration"); v.site = Video.site(v.link);
+            out.add(v);
+        }
+        return out;
+    }
+
     /** All pictures of one product. Costs one search from the monthly quota. */
     static List<String> gallery(Item t, String key) throws Exception {
         List<String> out = new ArrayList<>();

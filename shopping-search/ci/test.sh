@@ -9,7 +9,7 @@ adb shell am start -W -n $PK/.MainActivity; sleep 4; snap 1-key
 adb shell am force-stop $PK
 adb shell "run-as $PK sh -c 'mkdir -p shared_prefs; echo \"<map><string name=\\\"key\\\">test-key-test-key-test-key</string></map>\" > shared_prefs/app.xml'"
 adb shell am start -W -n $PK/.MainActivity; sleep 3; snap 2-home
-adb shell input tap 540 400; sleep 2; adb shell input text drill; adb shell input keyevent 66; sleep 60; snap 3-results
+adb shell input tap 540 370; sleep 2; adb shell input text drill; adb shell input keyevent 66; sleep 60; snap 3-results
 adb shell uiautomator dump /sdcard/r.xml; adb pull /sdcard/r.xml out/result.xml
 adb shell input tap 800 900; sleep 3; snap 5-picture
 adb shell "input tap 540 960 & sleep 0.08; input tap 540 960"; sleep 2; snap 6-zoomed
@@ -22,5 +22,13 @@ adb shell input tap 280 900; sleep 3; snap 9-amazon; adb shell input keyevent 4;
 [ $(grep -c "'ebay_product'" out/mock.log) = 1 ] || { echo "gallery fetched twice"; BAD=1; }
 [ $(grep -c "'ebay'" out/mock.log) = 1 ] || { echo "search sent more than once"; BAD=1; }
 adb shell am force-stop $PK; adb shell "am start -W -n $PK/.MainActivity --es q 'מקדחה חשמלית'"; sleep 25; snap 4-hebrew
+adb shell am force-stop $PK; adb shell "am start -W -n $PK/.MainActivity --es q 'נוף' --es video 1"; sleep 15; snap A-videos
+adb shell input tap 540 1000; sleep 20; snap B-player; adb shell input keyevent 4; sleep 2
+adb shell input swipe 540 1700 540 700 600; sleep 2; snap C-scrolled
+adb shell uiautomator dump /sdcard/v.xml; adb pull /sdcard/v.xml out/videos.xml
+XY=$(python3 -c "
+import re;m=re.search('text=\"נוף הרי הגליל\".*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)',open('out/videos.xml').read());a=list(map(int,m.groups()));print((a[0]+a[2])//2,(a[1]+a[3])//2)")
+adb shell input tap $XY; sleep 5; snap D-page; adb shell input keyevent 4; sleep 1
+grep -q "GET_PAGE\|/page" out/mock.log || { echo "video page not opened"; BAD=1; }
 adb logcat -d | grep -E "AndroidRuntime|shopsearch|FATAL" | tail -80 > out/log.txt
-grep -q "מוצרים" out/result.xml && grep -q "64.99" out/result.xml && grep -qi "drill" <(grep "'ebay'" out/mock.log | tail -1) && [ -z "$BAD" ]
+grep -q "64.99" out/result.xml && grep -qi "drill" <(grep "'ebay'" out/mock.log | tail -1) && [ -z "$BAD" ]
