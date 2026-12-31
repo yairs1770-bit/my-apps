@@ -39,5 +39,11 @@ adb shell input text 0000000; sleep 1; tapd אישור; sleep 4; snap G-off
 adb shell input keyevent 4; sleep 1; tapd חפש; sleep 4
 tapd הגדרות; sleep 2; tapd "חיפוש בטוח"; sleep 1; snap H-on; adb shell input keyevent 4; sleep 1; tapd חפש; sleep 4
 [ "$(grep google_videos out/mock.log | grep -o "'safe': \['[a-z]*" | cut -d"'" -f4 | tr '\n' ' ')" = "active off active " ] || { echo "safe search wrong"; BAD=1; }
+adb shell am force-stop $PK; adb shell "am start -W -n $PK/.MainActivity --es q 'נוף' --es photos 1"; sleep 10; snap I-photos
+tapd "תמונה 1"; sleep 4; snap J-open
+tapd "שמירה לגלריה"; sleep 1; snap K-saved; sleep 4
+adb shell input swipe 200 960 900 960 150; sleep 3; snap L-next; adb shell input keyevent 4; sleep 1
+adb shell content query --uri content://media/external/images/media --projection relative_path:mime_type:_size | tee out/media.txt
+grep -q "Pictures/Search" out/media.txt || { echo "picture not opened in gallery"; BAD=1; }
 adb logcat -d | grep -E "AndroidRuntime|shopsearch|FATAL" | tail -80 > out/log.txt
 grep -q "64.99" out/result.xml && grep -qi "drill" <(grep "'ebay'" out/mock.log | tail -1) && [ -z "$BAD" ]

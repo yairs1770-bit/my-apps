@@ -24,6 +24,8 @@ class H(BaseHTTPRequestHandler):
         elif q["engine"][0]=="google_videos":
             n=int(q["start"][0]); L=["https://www.youtube.com/watch?v=aqz-KE-bpKQ","https://www.google.com/url?q=http://10.0.2.2:8099/page","http://10.0.2.2:8099/none"]
             b=json.dumps({"video_results":[{"title":x,"link":L[i],"thumbnail":"http://10.0.2.2:8099/i%d"%(i+1),"duration":"12:42"} for i,x in enumerate(["Big Buck Bunny short film","נוף הרי הגליל","Mountain lakes from above"])] if n<20 else []}).encode()
+        elif q["engine"][0]=="google_images":
+            n=int(q["ijn"][0]); b=json.dumps({"images_results":[{"title":"תמונה %d"%i,"thumbnail":"http://10.0.2.2:8099/i%d?k=%d"%(i%4,i+n*20),"original":"http://10.0.2.2:8099/big?k=%d"%i} for i in range(20)] if n<2 else []}).encode()
         elif q["engine"][0]=="ebay_product": b=json.dumps({"product_results":{"media":[{"type":"image","image":[{"link":"http://10.0.2.2:8099/i%d"%i}]} for i in range(4)]}}).encode()
         elif q["engine"][0]=="amazon_product": b=json.dumps({"product_results":{"thumbnails":["http://10.0.2.2:8099/i%d"%i for i in range(3)]}}).encode()
         else:

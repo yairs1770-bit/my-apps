@@ -41,6 +41,21 @@ final class Search {
         return out;
     }
 
+    /** Pictures from the whole web, about a hundred per page. */
+    static List<Photo> photos(String q, int page, boolean safe, String key) throws Exception {
+        JSONArray a = get("engine=google_images&safe=" + (safe ? "active" : "off") + "&gl=il&hl=iw&ijn=" + page + "&q=", q, key).optJSONArray("images_results");
+        List<Photo> out = new ArrayList<>();
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            Photo p = new Photo();
+            p.title = o.optString("title"); p.thumb = o.optString("thumbnail"); p.original = o.optString("original");
+            if (!p.thumb.startsWith("http")) p.thumb = p.original;
+            if (p.thumb.startsWith("http")) out.add(p);
+        }
+        return out;
+    }
+
     /** All pictures of one product. Costs one search from the monthly quota. */
     static List<String> gallery(Item t, String key) throws Exception {
         List<String> out = new ArrayList<>();

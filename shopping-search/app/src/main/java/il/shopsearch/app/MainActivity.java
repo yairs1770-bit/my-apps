@@ -48,18 +48,18 @@ public class MainActivity extends Activity {
     private EditText field;
     private FrameLayout body;
     private RecyclerView.Adapter<?> adapter;
-    private final FrameLayout[] bodies = new FrameLayout[2];
-    private final TextView[] tabs = new TextView[2];
-    private final String[] queries = {"", ""};
-    private final int[] runs = new int[2];
-    private int mode; // 0 products, 1 videos
+    private final FrameLayout[] bodies = new FrameLayout[3];
+    private final TextView[] tabs = new TextView[3];
+    private final String[] queries = {"", "", ""};
+    private final int[] runs = new int[3];
+    private int mode; // 0 products, 1 videos, 2 pictures
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("app", MODE_PRIVATE);
         if (prefs.getString("key", "").isEmpty()) showKey(null); else showSearch();
         String q = BuildConfig.DEBUG ? getIntent().getStringExtra("q") : null; // emulator test only
-        if (q != null && field != null) { if (getIntent().hasExtra("video")) select(1); field.setText(q); search(); }
+        if (q != null && field != null) { if (getIntent().hasExtra("video")) select(1); if (getIntent().hasExtra("photos")) select(2); field.setText(q); search(); }
     }
 
     private int dp(float v) { return Ui.dp(this, v); }
@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
     // ---- first launch
 
     private void showKey(String error) {
-        runs[0]++; runs[1]++;
+        runs[0]++; runs[1]++; runs[2]++;
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(dp(24), dp(40), dp(24), dp(24));
@@ -141,9 +141,9 @@ public class MainActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setBackground(Ui.shape(this, 0xFFF1F3F4, 26));
         bar.setPadding(dp(4), dp(4), dp(4), dp(4));
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 3; i++) {
             int at = i;
-            tabs[i] = Ui.text(this, i == 0 ? "מוצרים" : "סרטונים", 16, Ui.TEXT2, true);
+            tabs[i] = Ui.text(this, new String[]{"מוצרים", "סרטונים", "תמונות"}[i], 16, Ui.TEXT2, true);
             tabs[i].setGravity(Gravity.CENTER); tabs[i].setMinHeight(dp(44));
             tabs[i].setOnClickListener(v -> select(at));
             bar.addView(tabs[i], new LinearLayout.LayoutParams(0, -2, 1));
@@ -169,13 +169,15 @@ public class MainActivity extends Activity {
         head.addView(field, row(12));
         head.addView(Ui.button(this, "חפש", true, v -> search()), row(12));
         root.addView(head, new LinearLayout.LayoutParams(-1, -2));
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 3; i++) {
             bodies[i] = new FrameLayout(this);
             root.addView(bodies[i], new LinearLayout.LayoutParams(-1, 0, 1));
         }
         setContentView(root);
         body = bodies[1];
         message("סרטונים מכל הרשת", "כתוב כל נושא, למשל נוף או חדשות, והסרטונים יופיעו כאן.", null, null);
+        body = bodies[2];
+        message("תמונות מכל הרשת", "כתוב מה לחפש, למשל הרי הגליל, והתמונות יופיעו כאן.", null, null);
         body = bodies[0];
         message("מחפשים באיביי ובאמזון", "כתוב מוצר בעברית או באנגלית, והתוצאות יופיעו כאן עם תמונה ומחיר.", null, null);
         select(0);
@@ -219,7 +221,7 @@ public class MainActivity extends Activity {
         LinearLayout sc = card();
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.addView(Ui.text(this, "חיפוש בטוח בסרטונים", 18, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(Ui.text(this, "חיפוש בטוח", 18, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
         Switch sw = new Switch(this);
         sw.setChecked(safe()); sw.setClickable(false); sw.setFocusable(false);
         r.addView(sw);
@@ -227,7 +229,7 @@ public class MainActivity extends Activity {
         TextView st = Ui.text(this, "", 15, Ui.TEXT2, false);
         Runnable state = () -> {
             sw.setChecked(safe());
-            st.setText(safe() ? "פועל. גוגל מסנן תוכן בוטה מהתוצאות. כדי לכבות צריך קוד." : "כבוי. התוצאות לא מסוננות. לחץ כדי להפעיל שוב, בלי קוד.");
+            st.setText(safe() ? "פועל בסרטונים ובתמונות. גוגל מסנן תוכן בוטה. כדי לכבות צריך קוד." : "כבוי. התוצאות לא מסוננות. לחץ כדי להפעיל שוב, בלי קוד.");
             st.setTextColor(safe() ? Ui.TEXT2 : Ui.RED);
         };
         state.run();
@@ -303,8 +305,8 @@ public class MainActivity extends Activity {
         mode = to;
         body = bodies[to];
         field.setText(queries[to]); field.setSelection(field.length());
-        field.setHint(to == 0 ? "איזה מוצר לחפש?" : "איזה סרטון לחפש?");
-        for (int i = 0; i < 2; i++) {
+        field.setHint(new String[]{"איזה מוצר לחפש?", "איזה סרטון לחפש?", "איזו תמונה לחפש?"}[to]);
+        for (int i = 0; i < 3; i++) {
             bodies[i].setVisibility(i == to ? View.VISIBLE : View.GONE);
             tabs[i].setBackground(i == to ? Ui.shape(this, Ui.SEL, 22) : null);
             tabs[i].setTextColor(i == to ? Ui.ON_SEL : Ui.TEXT2);
@@ -367,6 +369,7 @@ public class MainActivity extends Activity {
         if (q.isEmpty()) { field.requestFocus(); return; }
         hideKeyboard(field);
         if (mode == 1) { videos(q); return; }
+        if (mode == 2) { photos(q); return; }
         int id = ++runs[0];
         String key = prefs.getString("key", "");
         boolean first = !prefs.getBoolean("model", false);
@@ -545,6 +548,150 @@ public class MainActivity extends Activity {
             c.itemView.setOnClickListener(x -> VideoActivity.open(MainActivity.this, v));
             Images.poster(c.image, v);
         }
+    }
+
+    // ---- pictures
+
+    private void photos(String q) {
+        int id = ++runs[2];
+        String key = prefs.getString("key", "");
+        loading("מחפש תמונות…");
+        pool.execute(() -> {
+            try {
+                List<Photo> found = Search.photos(q, 0, safe(), key);
+                ui(2, id, () -> { if (found.isEmpty()) problem(null, "לא נמצאו תמונות"); else new Photos(q, key, id, found).show(); });
+            } catch (Exception e) { ui(2, id, () -> problem(e, null)); }
+        });
+    }
+
+    private final class Photos extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+        final List<String> urls = new ArrayList<>(), titles = new ArrayList<>();
+        final String q, key; final int id;
+        int page; boolean busy, end; String more = "עוד תמונות";
+
+        Photos(String q, String key, int id, List<Photo> l) { this.q = q; this.key = key; this.id = id; add(l); }
+
+        int add(List<Photo> l) {
+            int n = 0;
+            Set<String> have = new HashSet<>(urls);
+            for (Photo p : l) if (have.add(p.thumb)) { Images.original(p); urls.add(p.thumb); titles.add(p.title); n++; }
+            return n;
+        }
+
+        void show() {
+            RecyclerView r = new RecyclerView(MainActivity.this);
+            GridLayoutManager g = new GridLayoutManager(MainActivity.this, 3);
+            g.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() { @Override public int getSpanSize(int i) { return i == urls.size() ? 3 : 1; } });
+            r.setLayoutManager(g);
+            r.setPadding(dp(12), dp(10), dp(12), dp(20)); r.setClipToPadding(false);
+            r.setItemAnimator(null);
+            r.setAdapter(this);
+            body.removeAllViews();
+            body.addView(r, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        void loadMore() {
+            if (busy) return;
+            busy = true; more = "טוען…"; notifyItemChanged(urls.size());
+            pool.execute(() -> {
+                try {
+                    List<Photo> l = Search.photos(q, page + 1, safe(), key);
+                    ui(2, id, () -> {
+                        int at = urls.size(), n = add(l);
+                        busy = false; more = "עוד תמונות"; page++;
+                        if (n == 0) { end = true; notifyItemRemoved(at); return; }
+                        notifyItemRangeInserted(at, n); notifyItemChanged(urls.size());
+                    });
+                } catch (Exception e) {
+                    ui(2, id, () -> { busy = false; more = e instanceof Search.QuotaException ? "נגמרה המכסה" : "לא הצליח, נסה שוב"; notifyItemChanged(urls.size()); });
+                }
+            });
+        }
+
+        @Override public int getItemCount() { return urls.size() + (end ? 0 : 1); }
+        @Override public int getItemViewType(int i) { return i == urls.size() ? 1 : 0; }
+
+        @Override public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup p, int type) {
+            View v;
+            RecyclerView.LayoutParams lp;
+            if (type == 1) {
+                v = Ui.button(MainActivity.this, "", false, x -> loadMore());
+                lp = new RecyclerView.LayoutParams(-1, -2);
+                lp.setMargins(dp(4), dp(12), dp(4), dp(4));
+            } else {
+                ImageView i = new ImageView(MainActivity.this);
+                i.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                i.setBackground(Ui.shape(MainActivity.this, 0xFFE8EAED, 12));
+                i.setClipToOutline(true);
+                v = i;
+                lp = new RecyclerView.LayoutParams(-1, (getResources().getDisplayMetrics().widthPixels - dp(24)) / 3 - dp(8));
+                lp.setMargins(dp(4), dp(4), dp(4), dp(4));
+            }
+            v.setLayoutParams(lp);
+            return new RecyclerView.ViewHolder(v) { };
+        }
+
+        @Override public void onBindViewHolder(RecyclerView.ViewHolder h, int i) {
+            if (i == urls.size()) { ((TextView) h.itemView).setText(more); return; }
+            h.itemView.setContentDescription(titles.get(i));
+            h.itemView.setOnClickListener(v -> viewer(new ArrayList<>(urls), i));
+            Images.load((ImageView) h.itemView, urls.get(i));
+        }
+    }
+
+    /** One picture over the whole screen; swipe for the next, button to keep it. */
+    private void viewer(List<String> urls, int start) {
+        Dialog d = new Dialog(this, android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        l.setBackgroundColor(Ui.WHITE);
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(8), dp(6), dp(20), dp(6));
+        ImageView x = new ImageView(this);
+        x.setImageResource(R.drawable.close); x.setScaleType(ImageView.ScaleType.CENTER);
+        x.setContentDescription("סגור"); x.setOnClickListener(v -> d.dismiss());
+        top.addView(x, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        TextView count = Ui.text(this, (start + 1) + " מתוך " + urls.size(), 17, Ui.TEXT, true);
+        top.addView(count);
+        l.addView(top, new LinearLayout.LayoutParams(-1, -2));
+        RecyclerView pages = new RecyclerView(this);
+        LinearLayoutManager lm = new LinearLayoutManager(this, RecyclerView.HORIZONTAL, false);
+        pages.setLayoutManager(lm);
+        pages.setItemAnimator(null);
+        new PagerSnapHelper().attachToRecyclerView(pages);
+        pages.setAdapter(new Pictures(urls, "תמונה"));
+        pages.scrollToPosition(start);
+        int[] at = {start};
+        pages.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override public void onScrollStateChanged(RecyclerView r, int state) {
+                int i = lm.findFirstCompletelyVisibleItemPosition();
+                if (state == RecyclerView.SCROLL_STATE_IDLE && i >= 0) { at[0] = i; count.setText((i + 1) + " מתוך " + urls.size()); }
+            }
+        });
+        l.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            TextView[] b = new TextView[1];
+            b[0] = Ui.button(this, "שמירה לגלריה", true, v -> {
+                b[0].setEnabled(false); b[0].setText("שומר…");
+                String url = urls.get(at[0]);
+                pool.execute(() -> {
+                    int ok = Images.save(getApplicationContext(), url);
+                    runOnUiThread(() -> {
+                        b[0].setEnabled(true); b[0].setText("שמירה לגלריה");
+                        android.widget.Toast.makeText(this, ok == 2 ? "התמונה נשמרה בגלריה" : ok == 1 ? "נשמרה תמונה קטנה, הגדולה לא הייתה זמינה" : "השמירה לא הצליחה", android.widget.Toast.LENGTH_LONG).show();
+                    });
+                });
+            });
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+            bp.setMargins(dp(20), dp(12), dp(20), dp(20));
+            l.addView(b[0], bp);
+        }
+        d.setContentView(l);
+        d.getWindow().setStatusBarColor(Ui.WHITE);
+        d.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        d.show();
     }
 
     // ---- products

@@ -13,6 +13,8 @@ import java.util.concurrent.Executors;
 
 final class Images {
     private static final ExecutorService POOL = Executors.newFixedThreadPool(6);
+    /** Preview address to full-size address, for web pictures. */
+    private static final java.util.Map<String, String> ORIGINAL = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>((int) (Runtime.getRuntime().maxMemory() / 6)) {
         @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
@@ -93,10 +95,52 @@ final class Images {
         return null;
     }
 
-    private static Bitmap fetch(String url, int size) throws Exception {
+    static void original(Photo p) {
+        if (p.original.startsWith("http") && !p.original.equals(p.thumb))
+            ORIGINAL.put(p.thumb, BuildConfig.DEBUG ? p.original : p.original.replaceFirst("^http:", "https:"));
+    }
+
+    /** Saves to the phone's gallery. Returns 2 for the full picture, 1 when only the small one was available, 0 on failure. */
+    static int save(android.content.Context c, String url) {
+        String big = large(url);
+        if (store(c, big)) return 2;
+        return !big.equals(url) && store(c, url) ? 1 : 0;
+    }
+
+    private static boolean store(android.content.Context c, String url) {
+        android.net.Uri row = null;
+        android.content.ContentResolver r = c.getContentResolver();
+        try {
+            byte[] d = Search.read(connect(url).getInputStream());
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(d, 0, d.length, o);
+            if (o.outMimeType == null) return false;
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put("_display_name", "image-" + System.currentTimeMillis());
+            v.put("mime_type", o.outMimeType);
+            v.put("relative_path", "Pictures/Search");
+            v.put("is_pending", 1);
+            row = r.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            try (java.io.OutputStream out = r.openOutputStream(row)) { out.write(d); }
+            v.clear(); v.put("is_pending", 0);
+            r.update(row, v, null, null);
+            return true;
+        } catch (Exception e) {
+            if (row != null) try { r.delete(row, null, null); } catch (Exception ignored) { }
+            return false;
+        }
+    }
+
+    private static HttpURLConnection connect(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000); c.setReadTimeout(20000);
-        byte[] d = Search.read(c.getInputStream());
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36");
+        return c;
+    }
+
+    private static Bitmap fetch(String url, int size) throws Exception {
+        byte[] d = Search.read(connect(url).getInputStream());
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true; BitmapFactory.decodeByteArray(d, 0, d.length, o);
         o.inSampleSize = Math.max(1, Integer.highestOneBit(Math.max(1, Math.max(o.outWidth, o.outHeight) / size)));
@@ -106,6 +150,8 @@ final class Images {
 
     /** The shops serve the same picture in larger sizes under a slightly different name. */
     static String large(String url) {
+        String o = ORIGINAL.get(url);
+        if (o != null) return o;
         if (url.contains("ebayimg.com")) return url.replace("/thumbs/", "/").replaceAll("s-l\\d+\\.", "s-l1600.");
         if (url.contains("media-amazon.com")) return url.replaceAll("\\._[^/]*_\\.", "._AC_SL1500_.");
         return url;
