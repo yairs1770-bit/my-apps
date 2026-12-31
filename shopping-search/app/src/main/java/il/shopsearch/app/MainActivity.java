@@ -587,7 +587,17 @@ public class MainActivity extends Activity {
             r.setItemAnimator(null);
             r.setAdapter(this);
             body.removeAllViews();
-            body.addView(r, new FrameLayout.LayoutParams(-1, -1));
+            FrameLayout holder = body;
+            holder.addView(r, new FrameLayout.LayoutParams(-1, -1));
+            int before = Images.arrived;
+            Images.trouble = "";
+            holder.postDelayed(() -> {
+                if (id != runs[2] || isDestroyed() || Images.arrived > before) return;
+                FrameLayout shown = body;
+                body = holder;
+                message("התמונות לא נטענו", "החיפוש מצא " + urls.size() + " תמונות, אבל הן לא הגיעו לטלפון.\n\n" + (Images.trouble.isEmpty() ? "אין תשובה מהשרת" : Images.trouble), "נסה שוב", v -> show());
+                body = shown;
+            }, 20000);
         }
 
         void loadMore() {

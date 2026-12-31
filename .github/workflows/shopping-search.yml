@@ -1,5 +1,5 @@
 name: shopping-search
-on: { push: { branches: [main], paths: ['shopping-search/**','.github/workflows/shopping-search.yml'] } }
+on: { workflow_dispatch: {}, push: { branches: [main], paths: ['shopping-search/**','.github/workflows/shopping-search.yml'] } }
 defaults: { run: { working-directory: shopping-search } }
 permissions: { contents: write }
 jobs:

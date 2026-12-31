@@ -20,6 +20,10 @@ final class Images {
         @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
     };
 
+    /** Count of pictures that arrived, and why the last one did not, for an explanation on screen. */
+    static volatile int arrived;
+    static volatile String trouble = "";
+
     static void load(ImageView v, String url) {
         v.setTag(url);
         Bitmap hit = CACHE.get(url);
@@ -28,10 +32,20 @@ final class Images {
         POOL.execute(() -> {
             if (!url.equals(v.getTag())) return;
             try {
-                Bitmap b = fetch(url, 600);
-                if (b == null) return;
+                Bitmap b;
+                try { b = fetch(url, 600); if (b == null) throw new java.io.IOException("קוד 1"); }
+                catch (Exception e) {
+                    String why = e.getMessage() != null && e.getMessage().startsWith("קוד") ? e.getMessage() : e.getClass().getSimpleName();
+                    trouble = android.net.Uri.parse(url).getHost() + ", " + why;
+                    // No preview: use the full picture, scaled down.
+                    if (!ORIGINAL.containsKey(url) || !url.equals(v.getTag())) return;
+                    b = fetch(ORIGINAL.get(url), 400);
+                    if (b == null) return;
+                }
+                arrived++;
+                Bitmap r = b;
                 CACHE.put(url, b);
-                UI.post(() -> { if (url.equals(v.getTag())) v.setImageBitmap(b); });
+                UI.post(() -> { if (url.equals(v.getTag())) v.setImageBitmap(r); });
             } catch (Exception ignored) { }
         });
     }
@@ -135,7 +149,8 @@ final class Images {
     private static HttpURLConnection connect(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000); c.setReadTimeout(20000);
-        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36");
+        int code = c.getResponseCode();
+        if (code >= 400) throw new java.io.IOException("קוד " + code);
         return c;
     }
 
